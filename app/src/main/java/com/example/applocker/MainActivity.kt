@@ -31,7 +31,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvUsage: TextView
 
     private val prefs by lazy { getSharedPreferences("locker_prefs", MODE_PRIVATE) }
-    private val PIN = "1234"
     private val handler = Handler(Looper.getMainLooper())
 
     private var apps = mutableListOf<LockedApp>()
@@ -47,6 +46,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Pertama kali install (atau belum punya password): wajib mendaftar dulu
+        if (!Credentials.isRegistered(prefs)) {
+            startActivity(Intent(this, SetupActivity::class.java))
+            finish()
+            return
+        }
+
         setContentView(R.layout.activity_main)
 
         spinnerOff = findViewById(R.id.spinnerOff)
@@ -55,6 +62,9 @@ class MainActivity : AppCompatActivity() {
         btnAddApp = findViewById(R.id.btnAddApp)
         llAppList = findViewById(R.id.llAppList)
         tvUsage = findViewById(R.id.tvUsage)
+        findViewById<TextView>(R.id.tvAccount).text =
+            "Akun terdaftar: " + Credentials.maskedEmail(Credentials.email(prefs))
+        findViewById<TextView>(R.id.btnChangePassword).setOnClickListener { openChangePassword() }
 
         val offOptions = arrayOf("20 menit", "30 menit")
         val waitOptions = arrayOf("15 menit", "20 menit")
@@ -74,7 +84,7 @@ class MainActivity : AppCompatActivity() {
 
         btnToggle.setOnClickListener {
             if (isActive()) {
-                showPinDialog()
+                showPasswordDialog()
             } else {
                 if (apps.none { it.checked }) {
                     Toast.makeText(
@@ -276,14 +286,30 @@ class MainActivity : AppCompatActivity() {
             .apply()
     }
 
-    private fun showPinDialog() {
-        val input = EditText(this)
-        input.inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+    private fun openChangePassword() {
+        startActivity(Intent(this, SetupActivity::class.java).putExtra(SetupActivity.EXTRA_RESET, true))
+    }
+
+    private fun showPasswordDialog() {
+        val lockMs = Credentials.lockRemainingMs(prefs)
+        if (lockMs > 0) {
+            val minutes = lockMs / 60000 + 1
+            Toast.makeText(this, "Terlalu banyak percobaan salah. Coba lagi dalam $minutes menit.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val view = layoutInflater.inflate(R.layout.dialog_password, null)
+        val input = view.findViewById<EditText>(R.id.etPassword)
+        val cbShow = view.findViewById<CheckBox>(R.id.cbShowPassword)
+        input.setMasked(true)
+        cbShow.setOnCheckedChangeListener { _, checked -> input.setMasked(!checked) }
+
         AlertDialog.Builder(this)
-            .setTitle("Masukkan Kode PIN")
-            .setView(input)
+            .setTitle("Masukkan Password")
+            .setView(view)
             .setPositiveButton("OK") { _, _ ->
-                if (input.text.toString() == PIN) {
+                if (Credentials.check(prefs, input.text.toString())) {
+                    Credentials.clearFailures(prefs)
                     // Nonaktifkan + reset semua timer
                     prefs.edit()
                         .putBoolean("active", false)
@@ -297,9 +323,11 @@ class MainActivity : AppCompatActivity() {
                     updateUsageText()
                     Toast.makeText(this, "Mode penguncian DINONAKTIFKAN", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(this, "PIN salah!", Toast.LENGTH_SHORT).show()
+                    Credentials.registerFailure(prefs)
+                    Toast.makeText(this, "Password salah!", Toast.LENGTH_SHORT).show()
                 }
             }
+            .setNeutralButton("Lupa password") { _, _ -> openChangePassword() }
             .setNegativeButton("Batal", null)
             .show()
     }
