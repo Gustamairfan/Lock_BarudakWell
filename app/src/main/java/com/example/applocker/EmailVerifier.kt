@@ -14,8 +14,8 @@ import java.security.SecureRandom
 object EmailVerifier {
 
     // TEMPEL alamat Web App Apps Script di sini, contoh:
-    "https://script.google.com/macros/s/AKfycbyx3routIOzHRqcic8oHvjIPJrSchqjWDNosypJorgzFsryJC7E0Bx8fsOfWd0LwdmiZg/exec"
-    const val SCRIPT_URL = "PASTE_URL_WEB_APP_DI_SINI"
+    //"https://script.google.com/macros/s/AKfycbyx3routIOzHRqcic8oHvjIPJrSchqjWDNosypJorgzFsryJC7E0Bx8fsOfWd0LwdmiZg/exec"
+    const val SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyx3routIOzHRqcic8oHvjIPJrSchqjWDNosypJorgzFsryJC7E0Bx8fsOfWd0LwdmiZg/exec"
 
     enum class Result { OK, MISMATCH, ERROR }
 
